@@ -25,10 +25,23 @@ function sharedSupabase(mode: string) {
   };
 }
 
+/** A hosted build must never fall back to the demo data: stop the build instead. */
+function requireSupabaseOnHost<T extends object>(define: T): T {
+  const env = loadEnv('production', process.cwd(), 'VITE_');
+  const configured =
+    Object.keys(define).length > 0 || (env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY);
+  if (process.env.VERCEL && !configured) {
+    throw new Error(
+      'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the Vercel project settings, then redeploy.',
+    );
+  }
+  return define;
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  define: mode === 'test' ? {} : sharedSupabase(mode),
+  define: mode === 'test' ? {} : requireSupabaseOnHost(sharedSupabase(mode)),
   server: { port: 8084 },
   build: { chunkSizeWarningLimit: 1200 },
   test: {
